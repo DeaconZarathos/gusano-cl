@@ -99,7 +99,9 @@ de parámetros, 100 conectomas barajados; ver `docs/analisis_robustez.txt`):
 | Mando, tacto excitatorio | 0 % | 18 % | 1,0 |
 
 ## Límites: léanlos antes de citar nada
-
+En `ejemplos/` hay otra corrida (Windows, simulador local) con su demo: cabeza
+−8,3 Hz, cola +4,7 Hz, sin toque −0,4 Hz. Las cifras varían entre ejecuciones por
+el ruido y los tiempos. Para ver la demo, descargue el `.html` y ábralo.
 1. **No es significativo todavía** frente a barajados (p = 0,069).
 2. **Depende de un supuesto**: que las sinapsis químicas de las neuronas de tacto
    inhiben. Si excitan, el reflejo no aparece.
