@@ -1,0 +1,2 @@
+Corrida de ejemplo en el simulador local (modo directo).
+Descargue el .html y ábralo en el navegador para ver la demo.

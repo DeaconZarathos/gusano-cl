@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gusano en bucle cerrado</title>
+<style>
+:root{--bg:#0d1417;--panel:#141f23;--tx:#e4eeec;--mut:#86a09d;--adel:#5fd3a2;--atr:#ff8a65;--lin:#26373c}
+*{box-sizing:border-box}body{margin:0;padding:20px 16px;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{max-width:940px;margin:auto}h1{font-size:22px;margin:0}p{color:var(--mut);margin:4px 0 14px}
+.panel{background:var(--panel);border:1px solid var(--lin);border-radius:10px;padding:12px;margin-bottom:12px}
+.fila{display:grid;grid-template-columns:260px 1fr;gap:12px}@media(max-width:640px){.fila{grid-template-columns:1fr}}
+canvas{width:100%;display:block}
+select,button{background:var(--bg);color:var(--tx);border:1px solid var(--lin);border-radius:7px;padding:7px 10px;font:inherit}
+.barra{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:5px 8px;border-bottom:1px solid var(--lin);text-align:right}td:first-child,th:first-child{text-align:left}
+.a{color:var(--atr)}.d{color:var(--adel)}
+</style></head><body><main>
+<h1>Gusano en bucle cerrado</h1><p id="sub"></p>
+<div class="barra"><button id="play">Pausa</button><select id="sel" aria-label="Ensayo"></select><span id="estado"></span></div>
+<div class="panel"><canvas id="gusano" width="900" height="240"></canvas></div>
+<div class="fila">
+ <div class="panel"><canvas id="mea" width="240" height="240"></canvas><p style="margin:6px 0 0">64 electrodos. <span class="a">■ atrás</span> · <span class="d">■ adelante</span> · borde blanco: entradas de tacto</p></div>
+ <div class="panel"><canvas id="traza" width="600" height="240"></canvas><p style="margin:6px 0 0">Spikes por canal (Hz, ventana de 100 ms). La línea vertical marca el toque.</p></div>
+</div>
+<div class="panel"><table id="res"></table><p id="nota" style="margin:8px 0 0"></p></div>
+</main>
+<script>
+const S = /*DATOS*/null;
+const $ = id => document.getElementById(id), C = S.canales, E = S.ensayos;
+const NOM = {anterior:"Toque en la cabeza", posterior:"Toque en la cola", sin_toque:"Sin toque"};
+const VEL = 0.25;
+$("sub").textContent = `Entorno: ${S.entorno==="cl1"?"CL1 (tejido vivo)":"simulador local"} · modo ${S.config.modo} · repetición a ${VEL}× de los datos registrados`;
+E.forEach((e,i)=>$("sel").add(new Option(`${i+1}. ${NOM[e.condicion]} (índice ${e.indice>0?"+":""}${e.indice} Hz)`, i)));
+const R = S.resumen;
+$("res").innerHTML = "<tr><th>Condición</th><th>n</th><th>Índice medio (Hz)</th><th>IC 95 %</th></tr>" +
+  ["anterior","posterior","sin_toque"].map(c=>`<tr><td>${NOM[c]}</td><td>${R[c].n}</td><td>${R[c].media.toFixed(1)}</td><td>${R[c].ic95.map(x=>x.toFixed(1)).join(" a ")}</td></tr>`).join("");
+$("nota").textContent = `Índice > 0 = avanza. Cola menos cabeza: ${R.posterior_menos_anterior.toFixed(1)} Hz (permutación, una cola: p = ${R.p_permutacion.toPrecision(2)}). Ensayos con toque en la dirección esperada: ${(100*R.aciertos).toFixed(0)} %.`;
+let idx=0, t=-500, x=450, fase=0, corriendo=true, antes=null;
+$("sel").onchange = ev => { idx=+ev.target.value; t=-500; };
+$("play").onclick = () => { corriendo=!corriendo; $("play").textContent = corriendo?"Pausa":"Reproducir"; };
+const hz = (e,canales,a,b) => e.spikes.filter(s=>s[0]>=a&&s[0]<b&&canales.includes(s[1])).length/canales.length/((b-a)/1000);
+function impulso(e,ahora){ // (adelante - atrás) reciente menos la línea base del ensayo
+  const base = hz(e,C.adelante,-500,0)-hz(e,C.atras,-500,0);
+  return ahora<0 ? 0 : hz(e,C.adelante,ahora-150,ahora)-hz(e,C.atras,ahora-150,ahora)-base;
+}
+function gusano(e,v){
+  const g=$("gusano").getContext("2d"); g.clearRect(0,0,900,240);
+  g.strokeStyle="#26373c"; for(let i=0;i<900;i+=60){g.beginPath();g.moveTo(i,200);g.lineTo(i+20,200);g.stroke();}
+  const color = v>2?"#5fd3a2":v<-2?"#ff8a65":"#d8cfc0";
+  const pos = i => [x+130-i*6.5, 120+Math.sin(i*0.33+fase)*18*Math.sin(Math.PI*(i+4)/48)];
+  g.fillStyle=color;
+  for(let i=40;i>=0;i--){const [px,py]=pos(i);g.beginPath();g.arc(px,py,3+11*Math.sin(Math.PI*(i+3)/46),0,7);g.fill();}
+  const [hx,hy]=pos(0); g.fillStyle="#0d1417"; g.beginPath();g.arc(hx+2,hy-3,2.5,0,7);g.fill();
+  if(e.condicion!=="sin_toque" && t>=0 && t<200){
+    const [px,py]=pos(e.condicion==="anterior"?0:40);
+    g.strokeStyle="#fff";g.lineWidth=2;g.beginPath();g.arc(px,py,16+(t%50)/3,0,7);g.stroke();g.lineWidth=1;
+  }
+  g.fillStyle="#86a09d";g.font="13px system-ui";g.fillText("cola ← → cabeza",12,20);
+}
+function mea(e){
+  const g=$("mea").getContext("2d"); g.clearRect(0,0,240,240);
+  const ent=[...Object.values(C.tacto)].flat();
+  for(let ch=0;ch<64;ch++){
+    const px=Math.floor(ch/8)*30+2, py=(ch%8)*30+2;
+    const n=e.spikes.filter(s=>s[1]===ch&&s[0]>t-40&&s[0]<=t).length;
+    const base=C.atras.includes(ch)?"255,138,101":C.adelante.includes(ch)?"95,211,162":"134,160,157";
+    g.fillStyle=`rgba(${base},${Math.min(1,0.14+n*0.4)})`; g.fillRect(px,py,26,26);
+    if(ent.includes(ch)){
+      const on = e.condicion!=="sin_toque" && C.tacto[e.condicion].includes(ch) && t>=0 && t<200;
+      g.strokeStyle="#fff"; g.lineWidth=on?3:1; g.strokeRect(px+1,py+1,24,24);
+      if(on){g.fillStyle="#fff";g.fillRect(px+8,py+8,10,10);}
+    }
+  }
+}
+function traza(e){
+  const g=$("traza").getContext("2d"); g.clearRect(0,0,600,240);
+  const serie=[C.atras,C.adelante].map(c=>{const a=[];for(let s=-400;s<=500;s+=20)a.push([s,hz(e,c,s-100,s)]);return a;});
+  const max=Math.max(40,...serie.flat().map(p=>p[1]));
+  const X=s=>35+(s+400)/900*555, Y=v=>215-v/max*195;
+  g.strokeStyle="#26373c";g.fillStyle="#86a09d";g.font="12px system-ui";
+  [0,max/2,max].forEach(v=>{g.beginPath();g.moveTo(35,Y(v));g.lineTo(590,Y(v));g.stroke();g.fillText(v.toFixed(0),6,Y(v)+4);});
+  [-400,0,200,500].forEach(s=>g.fillText(s+" ms",X(s)-14,235));
+  g.strokeStyle="#fff";g.beginPath();g.moveTo(X(0),15);g.lineTo(X(0),215);g.stroke();
+  serie.forEach((a,k)=>{g.strokeStyle=k?"#5fd3a2":"#ff8a65";g.lineWidth=2;g.beginPath();
+    a.filter(p=>p[0]<=t).forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();g.lineWidth=1;});
+}
+function cuadro(ts){
+  const dt = antes===null?0:Math.min(50,ts-antes); antes=ts;
+  if(corriendo){
+    t+=dt*VEL;
+    if(t>500){idx=(idx+1)%E.length;t=-500;$("sel").value=idx;}
+  }
+  const e=E[idx], v=impulso(e,t);
+  if(corriendo){
+    const paso=Math.max(-1,Math.min(1,v/15));
+    x+=paso*dt*0.09; fase+=paso*dt*0.012; if(x>760)x=140; if(x<140)x=760;
+  }
+  $("estado").textContent = `${NOM[e.condicion]} · ${t<0?"reposo":v>2?"avanza":v<-2?"retrocede":"quieto"}`;
+  gusano(e,v); mea(e); traza(e); requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script></body></html>

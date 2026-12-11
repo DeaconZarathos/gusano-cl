@@ -1,0 +1,7 @@
+conectoma_neuronas.csv: conexiones neurona-neurona del hermafrodita adulto.
+Cook et al. 2019, Nature 571:63-71 (SI 5, "corrected July 2020"),
+obtenido del repositorio OpenWorm ConnectomeToolbox (licencia MIT):
+https://github.com/openworm/ConnectomeToolbox
+Filtrado: se excluyeron músculos y otras células no neuronales.
+Pesos = número de secciones seriadas de microscopía electrónica.
+El aviso de licencia MIT de OpenWorm está en LICENCIA_OpenWorm.txt.
